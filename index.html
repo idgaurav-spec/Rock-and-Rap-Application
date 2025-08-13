@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Quarterly Score Card – Local Test (V2.5)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://cdnjs.cloudflare.com">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{
+  --brand:#0066ff; --brand-d:#0d47a1; --ink:#222; --muted:#6c757d;
+  --bg:#f6f7fb; --card:#ffffff; --border:#e5e7eb; --ok:#16a34a; --warn:#f59e0b; --err:#dc2626;
+}
+*{box-sizing:border-box}
+body { font-family: "Segoe UI",system-ui,-apple-system,Arial; margin:0; background:var(--bg); color:var(--ink); }
+header { background: linear-gradient(90deg, var(--brand), var(--brand-d)); color:#fff; padding:16px 20px; font-size:18px; font-weight:600; letter-spacing:.2px; }
+nav { display:flex; gap:6px; padding:8px; background:#0f172a; flex-wrap:wrap; }
+nav button { padding:10px 12px; border-radius:10px; border:1px solid #1f2937; background:#111827; color:#e5e7eb; cursor:pointer; transition:.2s; }
+nav button:hover { background:#1f2937; }
+nav button.active { background:#334155; border-color:#475569; }
+.container { padding:20px; max-width:1200px; margin:0 auto; }
+.card{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; box-shadow:0 2px 8px rgba(15,23,42,.06); margin-bottom:16px;}
+h2{margin:0 0 6px 0; font-size:20px}
+h3{margin:14px 0 8px 0; font-size:16px; color:var(--muted)}
+.help{font-size:12px; color:var(--muted)}
+input, select, button { padding:9px 10px; margin:4px; border-radius:10px; border:1px solid var(--border); background:#fff; }
+button.primary{ background:var(--brand); color:#fff; border:0 }
+button.primary:hover{ background:var(--brand-d)}
+button.link{ background:transparent; color:var(--brand); border:0; padding:0; margin-left:2px}
+.flex{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:12px}
+table { border-collapse: collapse; width: 100%; background: white; border-radius:12px; overflow:hidden; }
+th, td { border-bottom: 1px solid var(--border); padding: 10px; text-align: center; font-size:13px}
+th { background: #f3f4f6; text-transform:uppercase; font-size:12px; letter-spacing:.4px }
+.badge{display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px}
+.ok{ background:#dcfce7; color:#166534}
+.warn{ background:#fef3c7; color:#92400e}
+.err{ background:#fee2e2; color:#991b1b}
+.mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+.row-ok{ background:#f0fdf4 }
+.row-top{ background:#fff7ed }
+.error{ color:var(--err); white-space:pre-wrap }
+.small{font-size:12px; color:var(--muted)}
+.kbd{border:1px solid var(--border); padding:2px 6px; border-radius:6px; background:#fff; font-size:12px}
+footer{padding:14px; text-align:center; color:var(--muted); font-size:12px}
+@media(max-width:800px){ .grid3{grid-template-columns:1fr} .grid2{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header>Quarterly Score Card – Local Test (V2.5)</header>
+
+<nav>
+  <button onclick="showTab('employeeMaster')" class="active">Employee Master</button>
+  <button onclick="showTab('masterData')">Master Data</button>
+  <button onclick="showTab('upload')">Data Upload</button>
+  <button onclick="showTab('status')">Data Status & Reminders</button>
+  <button onclick="showTab('leaderboard')">Leaderboard</button>
+</nav>
+
+<!-- Employee Master Tab -->
+<section id="employeeMaster" class="container">
+  <div class="card">
+    <h2>Upload Employee Master</h2>
+    <div class="help">Required columns (exact order): <span class="mono">EmployeeID | Name | Brand | Location | City | Date of Joining | Position</span></div>
+    <div class="flex">
+      <input type="file" id="employeeMasterFile" accept=".xlsx,.xls,.csv">
+      <button class="primary" onclick="downloadEmpTemplate()">Download Template</button>
+    </div>
+    <div id="empMasterStatus" class="small"></div>
+  </div>
+  <div class="card">
+    <h3>Preview (first 15 rows)</h3>
+    <table id="empPreview"></table>
+  </div>
+</section>
+
+<!-- Master Data Tab -->
+<section id="masterData" class="container" style="display:none;">
+  <div class="card">
+    <h2>Brands & Contacts</h2>
+    <div class="grid3">
+      <div><label>Brand Name</label><input id="brandInput" placeholder="e.g., The White Crow"></div>
+      <div><label>Operations Head Email</label><input id="opsEmail" type="email" placeholder="ops@brand.com"></div>
+      <div><label>Business Head Email</label><input id="busEmail" type="email" placeholder="business@brand.com"></div>
+      <div><label>Buyer Email</label><input id="buyerEmail" type="email" placeholder="buyer@brand.com"></div>
+      <div><label>Planner Email</label><input id="plannerEmail" type="email" placeholder="planner@brand.com"></div>
+      <div class="flex"><button class="primary" onclick="addBrand()">Add Brand</button><button onclick="clearBrands()">Clear All Brands</button></div>
+    </div>
+    <div class="small">Brands are stored in your browser for this test build.</div>
+    <table id="brandList"></table>
+  </div>
+
+  <div class="card">
+    <h2>Quarters</h2>
+    <div class="flex">
+      <input id="quarterInput" placeholder="e.g., 2025-Q1">
+      <button class="primary" onclick="addQuarter()">Add Quarter</button>
+      <button onclick="clearQuarters()">Clear All Quarters</button>
+    </div>
+    <table id="quarterList"></table>
+  </div>
+</section>
+
+<!-- Data Upload Tab -->
+<section id="upload" class="container" style="display:none;">
+  <div class="card">
+    <h2>Upload Data</h2>
+    <div class="grid3">
+      <div><label>Quarter</label><select id="quarterSelect"></select></div>
+      <div><label>Brand</label><select id="brandSelect"></select></div>
+      <div><label>Upload Type</label>
+        <select id="uploadType">
+          <option value="sales">Sales Data</option>
+          <option value="discipline">Discipline Data</option>
+          <option value="training">Training Data</option>
+        </select>
+      </div>
+    </div>
+    <div class="flex">
+      <button class="primary" onclick="downloadTemplate()">Download Sample Template</button>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+    </div>
+    <div id="uploadError" class="error"></div>
+    <div class="card" style="margin-top:12px">
+      <h3>Expected Columns</h3>
+      <div id="expectedCols" class="mono small"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Data Status & Reminders Tab -->
+<section id="status" class="container" style="display:none;">
+  <div class="card flex" style="align-items:flex-start">
+    <div>
+      <h2>Status by Brand</h2>
+      <div class="flex">
+        <label>Quarter</label>
+        <select id="statusQuarter" onchange="renderStatusTable(); renderStatusChart()"></select>
+      </div>
+      <table id="statusTable"></table>
+    </div>
+    <div style="flex:1; min-width:300px">
+      <h2>Completion</h2>
+      <canvas id="statusChart" height="220"></canvas>
+      <div class="small">Shows percentage of Sales/Discipline/Training uploads completed across brands for the selected quarter.</div>
+    </div>
+  </div>
+</section>
+
+<!-- Leaderboard Tab -->
+<section id="leaderboard" class="container" style="display:none;">
+  <div class="card">
+    <h2>Leaderboard</h2>
+    <div class="flex">
+      <label>Quarter</label><select id="filterQuarter" onchange="renderTable()"></select>
+      <label>Brand</label><select id="filterBrand" onchange="renderTable()"></select>
+      <button class="primary" onclick="exportTable()">Export Excel</button>
+      <button onclick="resetRecognition()">Reset Recognition (local)</button>
+    </div>
+    <table id="leaderboardTable"></table>
+  </div>
+</section>
+
+<footer>Local test build • Data is stored in your browser (localStorage)</footer>
+
+<script>
+// ---------- Local Storage Keys & In-Memory State ----------
+const LS = {
+  brands: "brands_v25",
+  quarters: "quarters_v25",
+  employeeMaster: "employeeMaster_v25",
+  quarterData: "quarterData_v25", // array of records
+  uploadStatus: "uploadStatus_v25",
+  clearedHistory: "clearedHistory_v25"
+};
+let brands = JSON.parse(localStorage.getItem(LS.brands) || "[]");
+let quarters = JSON.parse(localStorage.getItem(LS.quarters) || "[]");
+let employeeMaster = JSON.parse(localStorage.getItem(LS.employeeMaster) || "[]");
+let quarterData = JSON.parse(localStorage.getItem(LS.quarterData) || "[]");
+let uploadStatus = JSON.parse(localStorage.getItem(LS.uploadStatus) || "{}");
+let clearedHistory = JSON.parse(localStorage.getItem(LS.clearedHistory) || "[]");
+
+// ---------- Utilities ----------
+const qs = sel => document.querySelector(sel);
+const qsa = sel => Array.from(document.querySelectorAll(sel));
+
+function saveAll(){
+  localStorage.setItem(LS.brands, JSON.stringify(brands));
+  localStorage.setItem(LS.quarters, JSON.stringify(quarters));
+  localStorage.setItem(LS.employeeMaster, JSON.stringify(employeeMaster));
+  localStorage.setItem(LS.quarterData, JSON.stringify(quarterData));
+  localStorage.setItem(LS.uploadStatus, JSON.stringify(uploadStatus));
+  localStorage.setItem(LS.clearedHistory, JSON.stringify(clearedHistory));
+}
+
+// ---------- Sample Data Bootstrap (first run) ----------
+(function bootstrapSample(){
+  if(quarters.length===0){
+    quarters = ["2025-Q1","2025-Q2"];
+  }
+  if(brands.length===0){
+    brands = [
+      {name:"The White Crow", emails:{ops:"ops.twc@example.com", bus:"biz.twc@example.com", buyer:"buyer.twc@example.com", planner:"planner.twc@example.com"}},
+      {name:"GAS", emails:{ops:"ops.gas@example.com", bus:"biz.gas@example.com", buyer:"buyer.gas@example.com", planner:"planner.gas@example.com"}},
+      {name:"Clarks", emails:{ops:"ops.clarks@example.com", bus:"biz.clarks@example.com", buyer:"buyer.clarks@example.com", planner:"planner.clarks@example.com"}}
+    ];
+  }
+  if(employeeMaster.length===0){
+    employeeMaster = [
+      {id:"50162188", name:"Ms. Urooj Khan", brand:"The White Crow", location:"White Crow - Lucknow", city:"Lucknow", doj:"2024-07-25", position:"VM"},
+      {id:"50162189", name:"John Doe", brand:"The White Crow", location:"White Crow - Mumbai", city:"Mumbai", doj:"2024-01-01", position:"VM"},
+      {id:"50162190", name:"Aisha Patel", brand:"The White Crow", location:"White Crow - Delhi", city:"Delhi", doj:"2023-03-12", position:"VM"},
+      {id:"50162201", name:"Raj Sharma", brand:"GAS", location:"GAS - Mumbai", city:"Mumbai", doj:"2022-02-11", position:"Stylist"},
+      {id:"50162202", name:"Neha Singh", brand:"GAS", location:"GAS - Pune", city:"Pune", doj:"2023-08-01", position:"FC"},
+      {id:"50163001", name:"Vikram Iyer", brand:"Clarks", location:"Clarks - Bengaluru", city:"Bengaluru", doj:"2021-10-10", position:"SM"}
+    ];
+  }
+  if(quarterData.length===0){
+    // Preload Q1 fully for TWC; Q2 partial to show pending
+    quarterData = [
+      // Q1 - TWC
+      rec("2025-Q1","The White Crow","50162188", "Ms. Urooj Khan",14,27,2.3,2.4,100,90,0),
+      rec("2025-Q1","The White Crow","50162189", "John Doe",10,18,2.1,2.2,95,80,0),
+      rec("2025-Q1","The White Crow","50162190", "Aisha Patel",12,14,2.0,1.9,90,75,0),
+      // Q1 - GAS
+      rec("2025-Q1","GAS","50162201", "Raj Sharma",9,12,2.0,2.2,88,85,0),
+      rec("2025-Q1","GAS","50162202", "Neha Singh",8,9,1.8,1.9,92,78,0),
+      // Q2 - partial uploads to show pending
+      rec("2025-Q2","The White Crow","50162188", "Ms. Urooj Khan",15,26,2.4,2.6,null,null, null), // missing discipline/training
+      rec("2025-Q2","The White Crow","50162189", "John Doe",10,19,2.1,2.3,null,null, null),
+      rec("2025-Q2","GAS","50162201", "Raj Sharma",9,10,2.0,2.1,null,null, null)
+    ];
+  }
+  if(Object.keys(uploadStatus).length===0){
+    uploadStatus = {
+      "2025-Q1": {
+        "The White Crow": {sales:true, discipline:true, training:true},
+        "GAS": {sales:true, discipline:true, training:true},
+        "Clarks": {sales:false, discipline:false, training:false}
+      },
+      "2025-Q2": {
+        "The White Crow": {sales:true, discipline:false, training:false},
+        "GAS": {sales:true, discipline:false, training:false},
+        "Clarks": {sales:false, discipline:false, training:false}
+      }
+    };
+  }
+  saveAll();
+})();
+
+function rec(q,b,id,name, salesT,salesA, uptT,uptA, discipline, tInterv, tAssess){
+  return {quarter:q, brand:b, id, name,
+    salesTarget:salesT, salesAch:salesA, uptTarget:uptT, uptAch:uptA,
+    discipline: (discipline??0), tInterv:(tInterv??0), tAssess:(tAssess??0)
+  };
+}
+
+// ---------- Tab Navigation ----------
+function showTab(tab){
+  qsa('nav button').forEach(b=>b.classList.remove('active'));
+  qsa('section.container').forEach(c=>c.style.display='none');
+  qs(`nav button[onclick="showTab('${tab}')"]`).classList.add('active');
+  qs('#'+tab).style.display='block';
+  if(tab==='employeeMaster') renderEmpPreview();
+  if(tab==='masterData'){ renderBrands(); renderQuarters(); }
+  if(tab==='upload'){ populateDropdowns(); refreshExpectedCols(); }
+  if(tab==='status'){ populateStatusQuarter(); renderStatusTable(); renderStatusChart(); }
+  if(tab==='leaderboard'){ populateFilters(); renderTable(); }
+}
+
+// ---------- Employee Master ----------
+qs("#employeeMasterFile").addEventListener("change", e=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (evt)=>{
+    const wb = XLSX.read(new Uint8Array(evt.target.result), {type:'array'});
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1});
+    const headers = rows.shift() || [];
+    const expected = ["EmployeeID","Name","Brand","Location","City","Date of Joining","Position"];
+    if(!validateHeaders(headers, expected)){
+      qs("#empMasterStatus").innerHTML = `<span class="error">Header mismatch. Expected: ${expected.join(" | ")}</span>`;
+      return;
+    }
+    employeeMaster = rows.filter(r=>r.length>=2).map(r=>({
+      id: String(r[0]), name: r[1], brand: r[2]||"", location:r[3]||"", city:r[4]||"", doj:r[5]||"", position:r[6]||""
+    }));
+    saveAll();
+    qs("#empMasterStatus").innerHTML = `✅ Uploaded ${employeeMaster.length} employees.`;
+    renderEmpPreview();
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+function downloadEmpTemplate(){
+  const ws = XLSX.utils.aoa_to_sheet([["EmployeeID","Name","Brand","Location","City","Date of Joining","Position"]]);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "EmployeeMaster");
+  XLSX.writeFile(wb, "EmployeeMaster_template.xlsx");
+}
+
+function renderEmpPreview(){
+  const head = `<tr><th>EmployeeID</th><th>Name</th><th>Brand</th><th>Location</th><th>City</th><th>Date of Joining</th><th>Position</th></tr>`;
+  const rows = employeeMaster.slice(0,15).map(e=>`<tr><td>${e.id}</td><td>${e.name}</td><td>${e.brand}</td><td>${e.location}</td><td>${e.city}</td><td>${e.doj}</td><td>${e.position}</td></tr>`).join("");
+  qs("#empPreview").innerHTML = head + rows;
+}
+
+// ---------- Master Data: Brands & Quarters ----------
+function addBrand(){
+  const name = qs("#brandInput").value.trim();
+  if(!name) return;
+  const emails = {ops:qs("#opsEmail").value.trim(), bus:qs("#busEmail").value.trim(), buyer:qs("#buyerEmail").value.trim(), planner:qs("#plannerEmail").value.trim()};
+  if(brands.find(b=>b.name.toLowerCase()===name.toLowerCase())) return alert("Brand already exists");
+  brands.push({name, emails}); saveAll(); renderBrands();
+  qs("#brandInput").value = qs("#opsEmail").value = qs("#busEmail").value = qs("#buyerEmail").value = qs("#plannerEmail").value = "";
+}
+function clearBrands(){ if(confirm("Clear all brands?")){ brands=[]; saveAll(); renderBrands(); } }
+function renderBrands(){
+  const head = `<tr><th>Brand</th><th>Ops</th><th>Business</th><th>Buyer</th><th>Planner</th></tr>`;
+  const rows = brands.map(b=>`<tr><td>${b.name}</td><td>${b.emails.ops||""}</td><td>${b.emails.bus||""}</td><td>${b.emails.buyer||""}</td><td>${b.emails.planner||""}</td></tr>`).join("");
+  qs("#brandList").innerHTML = head + rows;
+}
+function addQuarter(){
+  const q = qs("#quarterInput").value.trim();
+  if(!q) return;
+  if(quarters.includes(q)) return alert("Quarter already exists");
+  quarters.push(q); saveAll(); renderQuarters(); qs("#quarterInput").value="";
+}
+function clearQuarters(){ if(confirm("Clear all quarters?")){ quarters=[]; saveAll(); renderQuarters(); } }
+function renderQuarters(){
+  const head = `<tr><th>Quarter</th></tr>`;
+  const rows = quarters.map(q=>`<tr><td>${q}</td></tr>`).join("");
+  qs("#quarterList").innerHTML = head + rows;
+}
+
+// ---------- Upload: Templates, Validation, Merge ----------
+function populateDropdowns(){
+  qs("#quarterSelect").innerHTML = quarters.map(q=>`<option>${q}</option>`).join("");
+  qs("#brandSelect").innerHTML = brands.map(b=>`<option>${b.name}</option>`).join("");
+  refreshExpectedCols();
+}
+function expectedHeadersFor(type){
+  if(type==="sales") return ["EmployeeID","Name","Sales Target (L)","Sales Achieved (L)","UPT Target","UPT Achieved"];
+  if(type==="discipline") return ["EmployeeID","Name","Discipline %"];
+  if(type==="training") return ["EmployeeID","Name","Training Intervention %","Training Assessment %"];
+  return [];
+}
+function refreshExpectedCols(){
+  const type = qs("#uploadType").value;
+  qs("#expectedCols").textContent = expectedHeadersFor(type).join(" | ");
+}
+qs("#uploadType").addEventListener("change", refreshExpectedCols);
+
+function downloadTemplate(){
+  const headers = [expectedHeadersFor(qs("#uploadType").value)];
+  const ws = XLSX.utils.aoa_to_sheet(headers);
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Template");
+  XLSX.writeFile(wb, `${qs("#uploadType").value}_template.xlsx`);
+}
+
+qs("#fileInput").addEventListener("change", (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  const quarter = qs("#quarterSelect").value; const brand = qs("#brandSelect").value; const type = qs("#uploadType").value;
+  const reader = new FileReader();
+  reader.onload = evt => {
+    const wb = XLSX.read(new Uint8Array(evt.target.result), {type:'array'});
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1});
+    if(rows.length<2){ qs("#uploadError").textContent = "Empty or invalid file."; return; }
+    const headers = rows.shift();
+    // Validate headers
+    const expect = expectedHeadersFor(type);
+    const errs = [];
+    if(!validateHeaders(headers, expect)){
+      errs.push("Header mismatch. Expected: " + expect.join(" | "));
+    }
+    // Validate Employee IDs exist in master
+    const missingIDs = [];
+    const unknownBrandIDs = [];
+    rows.forEach(r=>{
+      const id = String(r[0]||"").trim();
+      if(!id) return;
+      const emp = employeeMaster.find(e=>e.id===id);
+      if(!emp) missingIDs.push(id);
+      else if(emp.brand !== brand) unknownBrandIDs.push(id+" (belongs to "+emp.brand+")");
+    });
+    let errorMsg = "";
+    if(errs.length) errorMsg += errs.join("\n") + "\n";
+    if(missingIDs.length) errorMsg += "Employee IDs not found in Employee Master: " + missingIDs.join(", ") + "\n";
+    if(unknownBrandIDs.length) errorMsg += "These IDs don't belong to selected brand ("+brand+"): " + unknownBrandIDs.join(", ") + "\n";
+    if(errorMsg){
+      qs("#uploadError").textContent = errorMsg.trim();
+      return;
+    }
+    qs("#uploadError").textContent = "";
+    // Merge data
+    rows.forEach(r=>{
+      const id = String(r[0]).trim(); const name = r[1]||"";
+      let rec = quarterData.find(x=>x.quarter===quarter && x.brand===brand && x.id===id);
+      if(!rec){
+        // get name from master if blank
+        const m = employeeMaster.find(e=>e.id===id) || {};
+        rec = {quarter, brand, id, name:(name||m.name||""), salesTarget:null, salesAch:null, uptTarget:null, uptAch:null, discipline:0, tInterv:0, tAssess:0};
+        quarterData.push(rec);
+      }
+      if(type==="sales"){
+        rec.salesTarget = num(r[2]); rec.salesAch = num(r[3]);
+        rec.uptTarget = num(r[4]); rec.uptAch = num(r[5]);
+      }else if(type==="discipline"){
+        rec.discipline = num(r[2]);
+      }else if(type==="training"){
+        rec.tInterv = num(r[2]); rec.tAssess = num(r[3]);
+      }
+    });
+    // Mark upload status
+    if(!uploadStatus[quarter]) uploadStatus[quarter]={};
+    if(!uploadStatus[quarter][brand]) uploadStatus[quarter][brand]={sales:false,discipline:false,training:false};
+    uploadStatus[quarter][brand][type] = true;
+    saveAll();
+    alert("Upload processed and merged successfully.");
+    renderStatusTable(); renderStatusChart(); populateFilters(); renderTable();
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+function num(v){ const n = Number(v); return isFinite(n)? n : 0; }
+function validateHeaders(actual, expected){
+  if(actual.length < expected.length) return false;
+  for(let i=0;i<expected.length;i++){
+    if(String(actual[i]).trim().toLowerCase() !== String(expected[i]).trim().toLowerCase()) return false;
+  }
+  return true;
+}
+
+// ---------- Status & Reminders ----------
+function populateStatusQuarter(){
+  qs("#statusQuarter").innerHTML = quarters.map(q=>`<option>${q}</option>`).join("");
+}
+function brandStatusRow(q, bname){
+  const st = (uploadStatus[q] && uploadStatus[q][bname]) ? uploadStatus[q][bname] : {sales:false,discipline:false,training:false};
+  const emails = (brands.find(b=>b.name===bname)||{emails:{}}).emails;
+  const pend = [];
+  if(!st.sales) pend.push("Sales");
+  if(!st.discipline) pend.push("Discipline");
+  if(!st.training) pend.push("Training");
+  const mail = buildMailto(emails, bname, q, pend);
+  const badge = (ok)=> ok? '<span class="badge ok">Done</span>' : '<span class="badge err">Pending</span>';
+  const btn = pend.length? `<a class="badge warn" href="${mail}">Send Reminder</a>` : '<span class="badge ok">All Received</span>';
+  return `<tr><td>${bname}</td><td>${badge(st.sales)}</td><td>${badge(st.discipline)}</td><td>${badge(st.training)}</td><td>${pend.join(', ')||'-'}</td><td>${btn}</td></tr>`;
+}
+function renderStatusTable(){
+  const q = qs("#statusQuarter").value || quarters[0];
+  const head = `<tr><th>Brand</th><th>Sales</th><th>Discipline</th><th>Training</th><th>Pending</th><th>Action</th></tr>`;
+  const rows = brands.map(b=>brandStatusRow(q, b.name)).join("");
+  qs("#statusTable").innerHTML = head + rows;
+}
+let chartRef;
+function renderStatusChart(){
+  const q = qs("#statusQuarter").value || quarters[0];
+  const totals = {sales:0, discipline:0, training:0};
+  brands.forEach(b=>{
+    const st = (uploadStatus[q] && uploadStatus[q][b.name]) ? uploadStatus[q][b.name] : {sales:false,discipline:false,training:false};
+    totals.sales += st.sales?1:0;
+    totals.discipline += st.discipline?1:0;
+    totals.training += st.training?1:0;
+  });
+  const denom = Math.max(1, brands.length);
+  const pct = [Math.round(totals.sales/denom*100), Math.round(totals.discipline/denom*100), Math.round(totals.training/denom*100)];
+  const ctx = qs("#statusChart").getContext("2d");
+  if(chartRef) chartRef.destroy();
+  chartRef = new Chart(ctx, {
+    type:"bar",
+    data:{ labels:["Sales","Discipline","Training"], datasets:[{ label:`% Completed (${q})`, data:pct }] },
+    options:{ responsive:true, plugins:{legend:{display:false}}, scales:{ y:{ beginAtZero:true, max:100, ticks:{stepSize:20} } } }
+  });
+}
+function buildMailto(emails, brand, quarter, pendingList){
+  const to = [emails.ops, emails.bus, emails.buyer, emails.planner].filter(Boolean).join(',');
+  const subject = encodeURIComponent(`Pending Quarterly Score Card Data – ${brand} (${quarter})`);
+  const body = encodeURIComponent(
+`Hi Team,
+
+This is a friendly reminder to share the pending data for ${brand}, quarter ${quarter}.
+
+Pending items: ${pendingList.join(', ') || 'None'}
+
+Expected formats:
+• Sales: EmployeeID, Name, Sales Target (L), Sales Achieved (L), UPT Target, UPT Achieved
+• Discipline: EmployeeID, Name, Discipline %
+• Training: EmployeeID, Name, Training Intervention %, Training Assessment %
+
+Thanks!`
+  );
+  return `mailto:${to}?subject=${subject}&body=${body}`;
+}
+
+// ---------- Leaderboard: Scoring, Ranking, Recognition ----------
+function populateFilters(){
+  qs("#filterQuarter").innerHTML = `<option value="">All</option>` + quarters.map(q=>`<option>${q}</option>`).join("");
+  qs("#filterBrand").innerHTML = `<option value="">All</option>` + brands.map(b=>`<option>${b.name}</option>`).join("");
+}
+function previousQuarter(q){
+  const [y, Q] = q.split('-Q'); const n = parseInt(Q);
+  return n===1 ? (parseInt(y)-1)+"-Q4" : y+"-Q"+(n-1);
+}
+function computeScores(rows){
+  // group by brand to rank within brand
+  const byBrand = {};
+  rows.forEach(r=>{
+    const salesPct = (r.salesTarget && r.salesAch) ? (r.salesAch/r.salesTarget)*100 : 0;
+    const uptPct = (r.uptTarget && r.uptAch) ? (r.uptAch/r.uptTarget)*100 : 0;
+    const trainScore = ((r.tInterv||0) && (r.tAssess||0)) ? ((r.tInterv + r.tAssess)/2) : ((r.tInterv||0) || (r.tAssess||0));
+    const finalScore = (salesPct*0.5) + (uptPct*0.2) + ((r.discipline||0)*0.1) + (trainScore*0.2);
+    const row = {...r, salesPct, uptPct, trainScore, finalScore};
+    if(!byBrand[r.brand]) byBrand[r.brand]=[];
+    byBrand[r.brand].push(row);
+  });
+  let result = [];
+  Object.values(byBrand).forEach(list=>{
+    list.sort((a,b)=>b.finalScore-a.finalScore);
+    const cutoff = Math.max(1, Math.ceil(list.length*0.1));
+    list.forEach((emp, idx)=>{
+      const rock = (idx<cutoff) ? "✅" : "";
+      let recognition = "";
+      if(rock){
+        const prevQ = previousQuarter(emp.quarter);
+        const wasTopPrev = clearedHistory.find(c=>c.id===emp.id && c.quarter===prevQ);
+        if(wasTopPrev && !clearedHistory.find(c=>c.id===emp.id && c.status==="Cleared")){
+          recognition = "Congratulations – You’ve cleared";
+          clearedHistory.push({id:emp.id, quarter:emp.quarter, status:"Cleared"});
+        }else if(clearedHistory.find(c=>c.id===emp.id && c.status==="Cleared")){
+          recognition = "Already Cleared Rock & Rap";
+        }
+        if(!clearedHistory.find(c=>c.id===emp.id && c.quarter===emp.quarter)){
+          clearedHistory.push({id:emp.id, quarter:emp.quarter, status: recognition || "Top10"});
+        }
+      }
+      result.push({...emp, rank: idx+1, rock, recognition});
+    });
+  });
+  saveAll();
+  return result;
+}
+function renderTable(){
+  const qF = qs("#filterQuarter").value;
+  const bF = qs("#filterBrand").value;
+  const filtered = quarterData.filter(r=>(!qF || r.quarter===qF) && (!bF || r.brand===bF));
+  const scored = computeScores(filtered);
+  const head = `<tr>
+    <th>Quarter</th><th>Brand</th><th>Employee ID</th><th>Name</th>
+    <th>Sales %</th><th>UPT %</th><th>Discipline %</th><th>Training %</th>
+    <th>Final Score</th><th>Rank</th><th>Rock & Rap</th><th>Recognition</th>
+  </tr>`;
+  const rows = scored.map(r=>`<tr class="${r.recognition.includes('Congratulations')?'row-ok': (r.rock?'row-top':'')}">
+    <td>${r.quarter}</td><td>${r.brand}</td><td class="mono">${r.id}</td><td>${r.name||''}</td>
+    <td>${r.salesPct? r.salesPct.toFixed(1):""}</td><td>${r.uptPct? r.uptPct.toFixed(1):""}</td>
+    <td>${r.discipline||""}</td><td>${r.trainScore||r.trainScore===0? r.trainScore.toFixed? r.trainScore.toFixed(1): r.trainScore : (r.tInterv||r.tAssess||"")}</td>
+    <td>${r.finalScore.toFixed(1)}</td><td>${r.rank}</td><td>${r.rock}</td><td>${r.recognition}</td>
+  </tr>`).join("");
+  qs("#leaderboardTable").innerHTML = head + rows;
+}
+function exportTable(){
+  const wb = XLSX.utils.table_to_book(qs("#leaderboardTable"), {sheet:"ScoreCard"});
+  XLSX.writeFile(wb, "Quarterly_ScoreCard.xlsx");
+}
+function resetRecognition(){
+  if(confirm("Reset recognition history?")){
+    clearedHistory = []; saveAll(); renderTable();
+  }
+}
+
+// ---------- Helpers ----------
+function populateFilters(){
+  qs("#filterQuarter").innerHTML = `<option value="">All</option>` + quarters.map(q=>`<option>${q}</option>`).join("");
+  qs("#filterBrand").innerHTML = `<option value="">All</option>` + brands.map(b=>`<option>${b.name}</option>`).join("");
+}
+
+// ---------- Init First Tab ----------
+showTab('employeeMaster');
+</script>
+</body>
+</html>
+
